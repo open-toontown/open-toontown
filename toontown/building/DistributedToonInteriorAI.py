@@ -12,10 +12,11 @@ from direct.fsm import ClassicFSM, State
 from direct.distributed import DistributedObjectAI
 from direct.fsm import State
 from toontown.toon import NPCToons
+from toontown.toon.ToonDNA import ToonDNA
 
 class DistributedToonInteriorAI(DistributedObjectAI.DistributedObjectAI):
     """
-    DistributedToonInteriorAI class:  
+    DistributedToonInteriorAI class:
     """
 
     if __debug__:
@@ -40,7 +41,7 @@ class DistributedToonInteriorAI(DistributedObjectAI.DistributedObjectAI):
         #for i in range(len(self.npcs)):
         #    npc = self.npcs[i]
         #    npc.d_setIndex(i)
-        
+
         self.fsm = ClassicFSM.ClassicFSM('DistributedToonInteriorAI',
                                [State.State('toon',
                                             self.enterToon,
@@ -71,46 +72,51 @@ class DistributedToonInteriorAI(DistributedObjectAI.DistributedObjectAI):
         del self.fsm
         del self.building
         DistributedObjectAI.DistributedObjectAI.delete(self)
-        
+
     def getZoneIdAndBlock(self):
         r=[self.zoneId, self.block]
         assert(self.debugPrint("getZoneIdAndBlock() returning: "+str(r)))
         return r
-    
-    def getToonData(self):
-        assert(self.notify.debug("getToonData()"))
-        return pickle.dumps(self.building.savedBy, 1)
-    
+
+    def getSavedBy(self):
+        assert(self.notify.debug("getSavedBy()"))
+        savedBy = []
+        for avId, name, dnaTuple in self.building.savedBy:
+            dna = ToonDNA()
+            dna.newToonFromProperties(*dnaTuple)
+            savedBy.append([avId, name, dna.makeNetString()])
+        return savedBy
+
     def getState(self):
         r=[self.fsm.getCurrentState().getName(),
            globalClockDelta.getRealNetworkTime()]
         assert(self.debugPrint("getState()  returning: "+str(r)))
         return r
-    
+
     def setState(self, state):
         assert(self.debugPrint("setState("+str(state)+")"))
         self.sendUpdate('setState', [state, globalClockDelta.getRealNetworkTime()])
         self.fsm.request(state)
-    
+
     def enterOff(self):
         assert(self.debugPrint("enterOff()"))
-    
+
     def exitOff(self):
         assert(self.debugPrint("exitOff()"))
-    
+
     def enterToon(self):
         assert(self.debugPrint("enterToon()"))
-    
+
     def exitToon(self):
         assert(self.debugPrint("exitToon()"))
-    
+
     def enterBeingTakenOver(self):
         """Kick everybody out of the building"""
         assert(self.debugPrint("enterBeingTakenOver()"))
-    
+
     def exitBeingTakenOver(self):
         assert(self.debugPrint("exitBeingTakenOver()"))
-    
+
     if __debug__:
         def debugPrint(self, message):
             """for debugging"""
