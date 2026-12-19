@@ -1,4 +1,4 @@
-from pandac.PandaModules import *
+from panda3d.core import *
 from direct.directnotify import DirectNotifyGlobal
 from toontown.building import DistributedDoorAI
 from toontown.building import DistributedHQInteriorAI
@@ -18,7 +18,7 @@ class TutorialHQBuildingAI:
         self.air = air
         self.exteriorZone = exteriorZone
         self.interiorZone = interiorZone
-        
+
         self.setup(blockNumber)
 
     def cleanup(self):
@@ -103,7 +103,7 @@ class TutorialHQBuildingAI:
         # hide the periscope
         self.interior.setTutorial(1)
         return
-       
+
     def unlockDoor(self, door):
         door.setDoorLock(FADoorCodes.UNLOCKED)
 

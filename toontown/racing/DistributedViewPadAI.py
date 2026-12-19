@@ -1,6 +1,6 @@
 ##########################################################################
 # Module: DistributedViewPadAI.py
-# Purpose: This class provides the necessary functionality for 
+# Purpose: This class provides the necessary functionality for
 # Date: 7/21/05
 # Author: jjtaylor
 ##########################################################################
@@ -11,7 +11,7 @@
 from direct.directnotify import DirectNotifyGlobal
 from direct.distributed.ClockDelta import *
 from direct.task import Task
-from pandac.PandaModules import *
+from panda3d.core import *
 
 ##########################################################################
 # Toontown Import Modules
@@ -57,7 +57,7 @@ class DistributedViewPadAI( DistributedKartPadAI ):
         del self.kickAvDict
 
         # Perform the Remaining Delete on the Super Class
-        DistributedKartPadAI.delete( self )        
+        DistributedKartPadAI.delete( self )
 
     def addAvBlock( self, avId, block, paid ):
         """
@@ -106,7 +106,7 @@ class DistributedViewPadAI( DistributedKartPadAI ):
             self.stopCountdown(self.kickAvDict[avId])
             del self.kickAvDict[ avId ]
             #self.d_setAvExitPad( avId )
-        
+
 
     def __handleKickTimeout( self, avId ):
         """
@@ -133,4 +133,4 @@ class DistributedViewPadAI( DistributedKartPadAI ):
     def d_setAvExitPad( self, avId ):
         self.sendUpdate( 'setAvExitPad', [ avId ] )
     """
-        
+

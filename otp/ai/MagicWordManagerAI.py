@@ -1,5 +1,5 @@
 from .AIBaseGlobal import *
-from pandac.PandaModules import *
+from panda3d.core import *
 from direct.distributed import DistributedObjectAI
 from direct.directnotify import DirectNotifyGlobal
 from otp.otpbase import OTPGlobals
@@ -72,7 +72,7 @@ class MagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
                     response = "No name."
                 else:
                     av.d_setName(name)
-            
+
         elif wordIs("~badname"):
             self.notify.warning("Renaming inappropriately named toon %s (doId %d)." % (av.name, av.doId))
             name = "toon%d" % (av.doId % 1000000)
@@ -130,7 +130,7 @@ class MagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
             self.notify.debug("Only 1 hp for " + av.name)
         elif wordIs("~sad"):
             av.b_setHp(0)
-            self.notify.debug("Only 0 hp for " + av.name)            
+            self.notify.debug("Only 0 hp for " + av.name)
         elif wordIs("~dead"):
             av.takeDamage(av.hp)
             self.notify.debug(av.name + " is dead")
@@ -510,7 +510,7 @@ class MagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
         response = "%s" % (dna.asTuple(),)
 
         self.down_setMagicWordResponse(senderId, response)
-    """    
+    """
 
     def _handleGPTCfinished(self, senderId, ct, gptcJob):
         self.down_setMagicWordResponse(senderId, 'aigptc(%s) finished' % ct)
@@ -521,7 +521,7 @@ class MagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
     def __execMessage(self, message):
         if not self.ExecNamespace:
             # Import some useful variables into the ExecNamespace initially.
-            exec('from pandac.PandaModules import *' in globals(), self.ExecNamespace)
+            exec('from panda3d.core import *' in globals(), self.ExecNamespace)
             #self.importExecNamespace()
 
         # Now try to evaluate the expression using ChatInputNormal.ExecNamespace as
@@ -570,7 +570,7 @@ class MagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
                 str += '%s %s\n' % (obj.accountName, obj.name)
         if not str:
             str = "No avatars."
-                
+
         senderId = self.air.getAvatarIdFromSender()
         self.down_setMagicWordResponse(senderId, str)
 

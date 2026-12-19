@@ -1,4 +1,4 @@
-from pandac.PandaModules import *
+from panda3d.core import *
 from otp.otpbase import OTPGlobals
 from .AIMsgTypes import *
 from direct.directnotify import DirectNotifyGlobal
@@ -25,12 +25,12 @@ class AIDistrict(AIRepository):
             districtId, districtName, districtType, serverId,
             minChannel, maxChannel, dcSuffix = 'AI'):
         assert self.notify.debugStateCall(self)
-        
+
         # Save the district Id (needed for calculations in AIRepository code)
         self.districtId = districtId
         self.districtName = districtName
         self.districtType = districtType
-        
+
         AIRepository.__init__(
             self, mdip, mdport, esip, esport, dcFileNames,
             serverId,
@@ -156,7 +156,7 @@ class AIDistrict(AIRepository):
             from otp.distributed import DistributedTestObjectAI
             self.testObject = DistributedTestObjectAI.DistributedTestObjectAI(self)
             self.testObject.generateOtpObject(self.getGameDoId(), 3)
-        
+
         taskMgr.doMethodLater(300, self.printPopulationToLog, self.uniqueName("printPopulationTask"))
 
 
@@ -385,11 +385,11 @@ class AIDistrict(AIRepository):
         datagram.addChannel(self.ourChannel)
         # schedule for execution on socket close
         self.addPostSocketClose(datagram)
-            
+
     def sendSetZone(self, distobj, zoneId):
         datagram = PyDatagram()
         datagram.addServerHeader(
-            distobj.doId, self.ourChannel, STATESERVER_OBJECT_SET_ZONE)        
+            distobj.doId, self.ourChannel, STATESERVER_OBJECT_SET_ZONE)
         # Add the zone parent id
         # HACK:
         parentId = oldParentId = self.districtId
@@ -426,8 +426,8 @@ class AIDistrict(AIRepository):
         """
         datagram = PyDatagram()
         datagram.addServerHeader(
-            DBSERVER_ID, self.ourChannel, DBSERVER_MAKE_FRIENDS)        
-        
+            DBSERVER_ID, self.ourChannel, DBSERVER_MAKE_FRIENDS)
+
         # Indicate the two avatars who are making friends
         datagram.addUint32(avatarAId)
         datagram.addUint32(avatarBId)
@@ -449,8 +449,8 @@ class AIDistrict(AIRepository):
         """
         datagram = PyDatagram()
         datagram.addServerHeader(
-            DBSERVER_ID,self.ourChannel,DBSERVER_REQUEST_SECRET)        
-        
+            DBSERVER_ID,self.ourChannel,DBSERVER_REQUEST_SECRET)
+
         # Indicate the number we want to associate with the new secret.
         datagram.addUint32(requesterId)
         # Send it off!

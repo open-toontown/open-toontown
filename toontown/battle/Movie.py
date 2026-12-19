@@ -1,3 +1,4 @@
+from panda3d.otp import *
 from toontown.toonbase.ToontownBattleGlobals import *
 from .BattleBase import *
 from direct.interval.IntervalGlobal import *
