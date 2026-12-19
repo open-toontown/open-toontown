@@ -94,6 +94,23 @@ dofile("lua/MsgTypes.lua")
 -- Load Toon DNA helpers:
 dofile("lua/ToonDNA.lua")
 
+function handleDatagram(client, msgType, dgi)
+    -- Internal datagrams
+    if msgType == TOONTOWNCLIENT_CHECK_ONLINE_FRIENDS then
+        handleCheckFriendOnline(client, dgi)
+    elseif msgType == TOONTOWNCLIENT_FRIEND_ONLINE then
+        handleFriendOnline(client, dgi)
+    elseif msgType == TOONTOWNCLIENT_FRIEND_OFFLINE then
+        handleFriendOffline(client, dgi)
+    elseif msgType == TOONTOWNCLIENT_MAKE_FRIEND then
+        handleMakeFriend(client, dgi)
+    elseif msgType == TOONTOWNCLIENT_REMOVE_FRIEND then
+        handleClientRemoveFriend(client, dgi:readUint32())
+    else
+        client:warn(string.format("Received unknown server msgtype %d", msgType))
+    end
+end
+
 function receiveDatagram(client, dgi)
     -- Client received datagrams
     msgType = dgi:readUint16()
@@ -123,10 +140,13 @@ function receiveDatagram(client, dgi)
         handleSetAvatar(client, dgi)
     elseif msgType == CLIENT_GET_FRIEND_LIST then
         handleGetFriendList(client)
+    elseif msgType == CLIENT_REMOVE_FRIEND then
+        handleClientRemoveFriend(client, dgi:readUint32())
     elseif msgType == CLIENT_OBJECT_LOCATION then
         client:setLocation(dgi)
     else
         client:sendDisconnect(CLIENT_DISCONNECT_GENERIC, string.format("Unknown message type: %d", msgType), true)
+        return
     end
 
     if dgi:getRemainingSize() ~= 0 then
@@ -592,6 +612,19 @@ function handleSetAvatar(client, dgi)
     -- Let the UberDOG know about our avatar usage.
     sendUsage(client, userTable.playToken, userTable.openChat, 0, avatarId, accountId, userTable.isPaid, false)
 
+    -- Broadcast to our friends that we are coming online
+    dg = datagram:new()
+    client:addServerHeader(dg, CHANNEL_CLIENT_BROADCAST, TOONTOWNCLIENT_FRIEND_ONLINE)
+    dg:addUint32(avatarId)
+    dg:addBool(userTable.speedChatPlus)
+    client:routeDatagram(dg)
+
+    -- Set post removes in case we go offline.
+    dg = datagram:new()
+    client:addServerHeader(dg, CHANNEL_CLIENT_BROADCAST, TOONTOWNCLIENT_FRIEND_OFFLINE)
+    dg:addUint32(avatarId)
+    client:addPostRemove(dg)
+
     -- Let the UberDOG know about our avatar usage (going offline).
     sendUsage(client, userTable.playToken, userTable.openChat, avatarId, 0, accountId, userTable.isPaid, true)
 end
@@ -675,7 +708,17 @@ function clearAvatar(client)
     dg:addUint32(userTable.avatarId)
     client:routeDatagram(dg)
 
+    -- Tell our friends that we are going offline
+    -- and clear the post remove set for it.
+    dg = datagram:new()
+    client:addServerHeader(dg, CHANNEL_CLIENT_BROADCAST, TOONTOWNCLIENT_FRIEND_OFFLINE)
+    dg:addUint32(userTable.avatarId)
+    client:routeDatagram(dg)
+
     client:clearPostRemoves()
+
+    -- Undeclare all friends.
+    client:undeclareAllObjects()
 
     userTable.avatarId = nil
     userTable.friendsList = nil
@@ -735,10 +778,272 @@ function handleAddOwnership(client, doId, parent, zone, dc, dgi)
 end
 
 function handleGetFriendList(client)
-    -- TODO: Friends
+    local userTable = client:userTable()
+
+    client:queryObjectFields(userTable.avatarId, "DistributedToon", {"setFriendsList"}, function (doId, success, fields)
+        if not success then
+            client:sendDisconnect(CLIENT_DISCONNECT_ACCOUNT_ERROR, string.format("An error has occurred when attempting to fetch your friends list. (doId: %d)", avatarId), false)
+            return
+        end
+
+        userTable.friendsList = fields.setFriendsList[1]
+        client:userTable(userTable)
+
+        if #userTable.friendsList == 0 then
+            -- Nothing to do.
+            finishGetFriendsList(client, {})
+            return
+        end
+
+        local avatarFields = {}
+        local gotNumAvatars = 0
+        local function queryAvatarResponse(doId, success, fields)
+            if not success then
+                client:sendDisconnect(CLIENT_DISCONNECT_ACCOUNT_ERROR, string.format("An error has occurred when attempting to fetch your friends list. (doId: %d)", doId), false)
+                return
+            end
+            avatarFields[doId] = fields
+            gotNumAvatars = gotNumAvatars + 1
+            if gotNumAvatars == #userTable.friendsList then
+                finishGetFriendsList(client, avatarFields)
+                avatarFields = nil
+            end
+
+            if (userTable.friendQueue ~= nil) and (#userTable.friendQueue > 0) then
+                for i, pair in ipairs(userTable.friendQueue) do
+                    checkFriendOnline(client, pair)
+                end
+            end
+            userTable.friendQueue = nil
+            client:userTable(userTable)
+        end
+
+        for _, v in ipairs(userTable.friendsList) do
+            client:getDatabaseValues(v[1], "DistributedToon", {"setName", "setDNAString", "setPetId"}, queryAvatarResponse)
+        end
+    end)
+end
+
+function finishGetFriendsList(client, avatarFields)
+    local userTable = client:userTable()
+
     local resp = datagram:new()
     resp:addUint16(CLIENT_GET_FRIEND_LIST_RESP)
     resp:addUint8(0) -- errorCode
-    resp:addUint16(0) -- count
+    resp:addUint16(#userTable.friendsList) -- count
+    for _, v in ipairs(userTable.friendsList) do
+
+        -- Declare the object's existance so they can teleport.
+        client:declareObject(v[1], "DistributedToon")
+
+        -- Check if this avatar is online
+        local dg = datagram:new()
+        client:addServerHeaderWithAvatarId(dg, v[1], TOONTOWNCLIENT_CHECK_ONLINE_FRIENDS)
+        dg:addUint32(userTable.avatarId)
+        client:routeDatagram(dg)
+
+        local fields = avatarFields[v[1]]
+        resp:addUint32(v[1]) -- doId
+        resp:addString(fields.setName[1]) -- name
+        resp:addString(fields.setDNAString[1]) -- dna
+        resp:addUint32(fields.setPetId[1]) -- petId
+    end
     client:sendDatagram(resp)
 end
+
+function handleFriendOnline(client, dgi)
+    local userTable = client:userTable()
+    local friendId = dgi:readUint32()
+    local speedChatPlus = dgi:readBool()
+
+    if userTable.avatarId == nil then
+        return
+    end
+
+    if friendId == userTable.avatarId then
+        return
+    end
+
+    if userTable.friendsList == nil then
+        -- Have not gotten our friends list yet.
+        -- This will be resolved later by the queue
+        return
+    end
+
+    for i, v in ipairs(userTable.friendsList) do
+        if v[1] == friendId then
+            -- Send a CLIENT_FRIEND_ONLINE message.
+            local dg = datagram:new()
+            dg:addUint16(CLIENT_FRIEND_ONLINE)
+            dg:addUint32(friendId) -- doId
+            dg:addUint8(v[2]) -- commonChatFlags
+            if speedChatPlus then
+                dg:addBool(speedChatPlus) -- whitelistChatFlags
+            end
+
+            client:sendDatagram(dg)
+            break
+        end
+    end
+end
+
+function handleFriendOffline(client, dgi)
+    local userTable = client:userTable()
+    local friendId = dgi:readUint32()
+
+    if userTable.avatarId == nil then
+        return
+    end
+
+    if friendId == userTable.avatarId then
+        return
+    end
+
+    if userTable.friendsList == nil then
+        client:warn("handleFriendOffline: TODO: No friends list yet.")
+        -- Have not gotten our friends list yet.
+        -- TODO: Put the friendId in a queue table and
+        -- wait until we have gotten the friends list
+        -- before doing the check.
+        return
+    end
+
+    for i, v in ipairs(userTable.friendsList) do
+        if v[1] == friendId then
+            -- Send a CLIENT_FRIEND_OFFLINE message.
+            local dg = datagram:new()
+            dg:addUint16(CLIENT_FRIEND_OFFLINE)
+            dg:addUint32(friendId) -- doId
+            client:sendDatagram(dg)
+            break
+        end
+    end
+end
+
+function handleCheckFriendOnline(client, dgi)
+    local userTable = client:userTable()
+    local friendId = dgi:readUint32()
+
+    if userTable.avatarId == nil then
+        -- Not logged in yet.
+        return
+    end
+
+    if userTable.friendsList == nil then
+        client:warn("handleCheckFriendOnline: No friends list yet.")
+        -- Put the friendId in a queue table and
+        -- wait until we have gotten the friends list
+        -- before doing the check.
+        table.insert(userTable.friendQueue, friendId)
+        return
+    end
+
+    checkFriendOnline(client, friendId)
+end
+
+function checkFriendOnline(client, friendId)
+    local userTable = client:userTable()
+
+    for i, v in ipairs(userTable.friendsList) do
+        if v[1] == friendId then
+            local dg = datagram:new()
+            client:addServerHeaderWithAvatarId(dg, friendId, TOONTOWNCLIENT_FRIEND_ONLINE)
+            dg:addUint32(userTable.avatarId)
+            dg:addBool(userTable.speedChatPlus)
+            client:routeDatagram(dg)
+            break
+        end
+    end
+end
+
+function handleMakeFriend(client, dgi)
+    local userTable = client:userTable()
+    local friendId = dgi:readUint32()
+    local flag = dgi:readUint8()
+
+    if userTable.friendsList == nil then
+        client:warn("handleMakeFriend: No friends list")
+        return
+    end
+
+    local addNewFriend = true
+    for i, v in ipairs(userTable.friendsList) do
+        if v[1] == friendId then
+            userTable.friendsList[i][2] = flag
+            addNewFriend = false
+            break
+        end
+    end
+
+    if addNewFriend then
+        table.insert(userTable.friendsList, {friendId, flag})
+    end
+
+    client:userTable(userTable)
+
+    -- Declare the object's existance so they can teleport.
+    client:declareObject(friendId, "DistributedToon")
+
+    client:writeServerEvent("made-friends", "MewtwoClient", string.format("%d|%d", userTable.avatarId, friendId))
+
+    -- Check if the friend is online (in case someone redeems a
+    -- code while they're offline)
+    local dg = datagram:new()
+    client:addServerHeaderWithAvatarId(dg, friendId, TOONTOWNCLIENT_CHECK_ONLINE_FRIENDS)
+    dg:addUint32(userTable.avatarId)
+    client:routeDatagram(dg)
+end
+
+function handleClientRemoveFriend(client, friendId)
+    local userTable = client:userTable()
+    if userTable.friendsList == nil then
+        client:warn("handleClientRemoveFriend: No friends list")
+        return
+    end
+
+    for i, v in ipairs(userTable.friendsList) do
+        if v[1] == friendId then
+            -- Remove from our friends list.
+            userTable.friendsList[i] = nil
+
+            -- Undeclare the object
+            client:undeclareObject(friendId)
+
+            -- Update the object itself
+            local dg = datagram:new()
+            dg:addServerHeader(userTable.avatarId, 0, STATESERVER_OBJECT_UPDATE_FIELD)
+            dg:addUint32(userTable.avatarId)
+            client:packFieldToDatagram(dg, "DistributedToon", "setFriendsList", {userTable.friendsList}, true)
+            client:routeDatagram(dg)
+
+            client:writeServerEvent("removed-friend", "MewtwoClient", string.format("%d|%d", userTable.avatarId, friendId))
+
+            -- Update the other friend's list as well.
+            local function queryFriendsListResponse(doId, success, fields)
+                if not success then
+                    client:error(string.format("MewtwoClient: handleClientRemoveFriend: Unable to get friends list for friendId: %d", friendId))
+                    return
+                end
+                if fields.setFriendsList ~= nil then
+                    for i, v in ipairs(fields.setFriendsList[1]) do
+                        if v[1] == userTable.avatarId then
+                            fields.setFriendsList[1][i] = nil
+
+                            -- Update the object itself
+                            local dg = datagram:new()
+                            dg:addServerHeader(friendId, 0, STATESERVER_OBJECT_UPDATE_FIELD)
+                            dg:addUint32(friendId)
+                            client:packFieldToDatagram(dg, "DistributedToon", "setFriendsList", fields.setFriendsList, true)
+                            client:routeDatagram(dg)
+                            return
+                        end
+                    end
+                end
+            end
+            client:getDatabaseValues(friendId, "DistributedToon", {"setFriendsList"}, queryFriendsListResponse)
+            return
+        end
+    end
+    client:error(string.format("handleClientRemoveFriend: friend %d not found!", friendId))
+end
+

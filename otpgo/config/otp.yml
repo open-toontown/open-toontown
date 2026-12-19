@@ -91,3 +91,7 @@ roles:
     - type: eventlogger
       bind: 127.0.0.1:4343
       output: logs/events-%Y%m%d_%H%M%S.log
+
+    - type: lua
+      name: FriendManager
+      lua_file: "lua/FriendManager.lua"

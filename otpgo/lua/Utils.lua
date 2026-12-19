@@ -39,3 +39,8 @@ function table.find(t, value)
     end
     return nil
 end
+
+-- From: https://stackoverflow.com/a/2282547
+function table.contains(table, key)
+    return table[key] ~= nil
+end
