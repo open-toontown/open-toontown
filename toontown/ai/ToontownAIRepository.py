@@ -91,7 +91,7 @@ from toontown.distributed.NonRepeatableRandomSourceAI import NonRepeatableRandom
 
 from . import ToontownGroupManager
 
-from panda3d.toontown import DNAStorage, DNAGroup, DNAVisGroup, DNAProp, loadDNAFileAI
+from panda3d.toontown import *
 
 
 if __debug__:
