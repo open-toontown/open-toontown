@@ -65,39 +65,39 @@ class ToontownLoader(Loader.Loader):
                 except:
                     pass
 
-    def loadModel(self, *args, **kw):
+    def loadModel(self, *args, **kw) -> NodePath[PandaNode]:
         ret = Loader.Loader.loadModel(self, *args, **kw)
         self.tick()
         return ret
 
-    def loadFont(self, *args, **kw):
+    def loadFont(self, *args, **kw) -> TextFont:
         ret = Loader.Loader.loadFont(self, *args, **kw)
         self.tick()
         return ret
 
-    def loadTexture(self, texturePath, alphaPath = None, okMissing = False):
+    def loadTexture(self, texturePath, alphaPath = None, okMissing = False) -> Texture:
         ret = Loader.Loader.loadTexture(self, texturePath, alphaPath, okMissing=okMissing)
         self.tick()
         if alphaPath:
             self.tick()
         return ret
 
-    def loadSfx(self, soundPath):
+    def loadSfx(self, soundPath) -> AudioSound:
         ret = Loader.Loader.loadSfx(self, soundPath)
         self.tick()
         return ret
 
-    def loadMusic(self, soundPath):
+    def loadMusic(self, soundPath) -> AudioSound:
         ret = Loader.Loader.loadMusic(self, soundPath)
         self.tick()
         return ret
 
-    def loadDNAFileAI(self, dnaStore, dnaFile):
+    def loadDNAFileAI(self, dnaStore, dnaFile) -> DNAData:
         ret = loadDNAFileAI(dnaStore, dnaFile, CSDefault)
         self.tick()
         return ret
 
-    def loadDNAFile(self, dnaStore, dnaFile):
+    def loadDNAFile(self, dnaStore, dnaFile) -> PandaNode:
         ret = loadDNAFile(dnaStore, dnaFile, CSDefault, 0)
         self.tick()
         return ret

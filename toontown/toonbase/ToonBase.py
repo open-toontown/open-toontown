@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from otp.otpbase import OTPBase
 from otp.otpbase import OTPLauncherGlobals
 from otp.otpbase import OTPGlobals
@@ -18,8 +20,13 @@ from toontown.toonbase import TTLocalizer
 from toontown.toonbase import ToontownBattleGlobals
 from toontown.launcher import ToontownDownloadWatcher
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from toontown.distributed.ToontownClientRepository import ToontownClientRepository
+
 class ToonBase(OTPBase.OTPBase):
     notify = DirectNotifyGlobal.directNotify.newCategory('ToonBase')
+    cr: ToontownClientRepository
 
     def __init__(self):
         self.settings = Settings()
