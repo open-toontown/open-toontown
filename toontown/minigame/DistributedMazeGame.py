@@ -592,10 +592,10 @@ class DistributedMazeGame(DistributedMinigame):
             self.toonHitTracks[avId] = Wait(0.1)
 
         self.scores = [0] * self.numPlayers
-        self.goalBar = DirectWaitBar(parent=render2d, relief=DGG.SUNKEN, frameSize=(-0.35,
+        self.goalBar = DirectWaitBar(parent=base.a2dRightCenter, relief=DGG.SUNKEN, frameSize=(-0.35,
          0.35,
          -0.15,
-         0.15), borderWidth=(0.02, 0.02), scale=0.42, pos=(0.84, 0, 0.5 - 0.28 * self.numPlayers + 0.05), barColor=(0, 0.7, 0, 1))
+         0.15), borderWidth=(0.02, 0.02), scale=0.42, pos=(-0.213, 0, 0.5 - 0.28 * self.numPlayers + 0.05), barColor=(0, 0.7, 0, 1))
         self.goalBar.setBin('unsorted', 0)
         self.goalBar.hide()
         self.introTrack = self.getIntroTrack()
@@ -695,7 +695,8 @@ class DistributedMazeGame(DistributedMinigame):
             avId = self.avIdList[i]
             avName = self.getAvatarName(avId)
             scorePanel = MinigameAvatarScorePanel.MinigameAvatarScorePanel(avId, avName)
-            scorePanel.setPos(1.12, 0.0, 0.5 - 0.28 * i)
+            scorePanel.reparentTo(base.a2dRightCenter)
+            scorePanel.setPos(-0.213, 0, 0.5 - 0.28 * i)
             self.scorePanels.append(scorePanel)
 
         self.goalBar.show()
@@ -1069,6 +1070,7 @@ class DistributedMazeGame(DistributedMinigame):
 
     def enterShowScores(self):
         self.notify.debug('enterShowScores')
+        self.goalBar.wrtReparentTo(base.aspect2d)
         lerpTrack = Parallel()
         lerpDur = 0.5
         lerpTrack.append(Parallel(LerpPosInterval(self.goalBar, lerpDur, Point3(0, 0, -.6), blendType='easeInOut'), LerpScaleInterval(self.goalBar, lerpDur, Vec3(self.goalBar.getScale()) * 2.0, blendType='easeInOut')))
@@ -1087,6 +1089,7 @@ class DistributedMazeGame(DistributedMinigame):
         scorePanelLocs = scorePanelLocs[self.numPlayers - 1]
         for i in range(self.numPlayers):
             panel = self.scorePanels[i]
+            panel.wrtReparentTo(base.aspect2d)
             pos = scorePanelLocs[i]
             lerpTrack.append(Parallel(LerpPosInterval(panel, lerpDur, Point3(pos[0], 0, pos[1]), blendType='easeInOut'), LerpScaleInterval(panel, lerpDur, Vec3(panel.getScale()) * 2.0, blendType='easeInOut')))
 

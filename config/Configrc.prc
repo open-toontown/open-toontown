@@ -12,7 +12,7 @@ aux-display tinydisplay
 depth-bits 24
 audio-sfx-active #t
 audio-music-active #t
-aspect-ratio 1.333333
+# aspect-ratio 1.333333
 
 # Models/Resources
 model-path resources
@@ -97,5 +97,4 @@ accept-clock-skew 1
 text-minfilter linear_mipmap_linear
 gc-save-all 0
 server-data-folder data
-astron-support 0
 text-use-harfbuzz 0

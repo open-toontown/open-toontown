@@ -62,7 +62,7 @@ class ToonBase(OTPBase.OTPBase):
         self.wantDynamicShadows = 0
         self.exitErrorCode = 0
         camera.setPosHpr(0, 0, 0, 0, 0, 0)
-        self.camLens.setFov(ToontownGlobals.DefaultCameraFov)
+        self.setFov(ToontownGlobals.DefaultCameraFov)
         self.camLens.setNearFar(ToontownGlobals.DefaultCameraNear, ToontownGlobals.DefaultCameraFar)
         self.musicManager.setVolume(0.65)
         self.setBackgroundColor(ToontownGlobals.DefaultBackgroundColor)
@@ -280,13 +280,23 @@ class ToonBase(OTPBase.OTPBase):
         self.marginManager = MarginManager()
         self.margins = self.aspect2d.attachNewNode(self.marginManager, DirectGuiGlobals.MIDGROUND_SORT_INDEX + 1)
         mm = self.marginManager
-        self.leftCells = [mm.addGridCell(0, 1, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop), mm.addGridCell(0, 2, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop), mm.addGridCell(0, 3, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop)]
-        self.bottomCells = [mm.addGridCell(0.5, 0, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop),
-         mm.addGridCell(1.5, 0, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop),
-         mm.addGridCell(2.5, 0, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop),
-         mm.addGridCell(3.5, 0, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop),
-         mm.addGridCell(4.5, 0, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop)]
-        self.rightCells = [mm.addGridCell(5, 2, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop), mm.addGridCell(5, 1, base.a2dLeft, base.a2dRight, base.a2dBottom, base.a2dTop)]
+        self.leftCells = [
+            mm.addGridCell(0, 1, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopLeft, (0.222222, 0, -1.5)),
+            mm.addGridCell(0, 2, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopLeft, (0.222222, 0, -1.16667)),
+            mm.addGridCell(0, 3, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopLeft, (0.222222, 0, -0.833333)),
+            mm.addGridCell(0, 3, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopLeft, (0.222222, 0, -0.5)),
+        ]
+        self.bottomCells = [mm.addGridCell(0.5, 0, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dBottomCenter, (-0.888889, 0, 0.16667)),
+                            mm.addGridCell(1.5, 0, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dBottomCenter, (-0.444444, 0, 0.16667)),
+                            mm.addGridCell(2.5, 0, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dBottomCenter, (0, 0, 0.16667)),
+                            mm.addGridCell(3.5, 0, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dBottomCenter, (0.444444, 0, 0.16667)),
+                            mm.addGridCell(4.5, 0, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dBottomCenter, (0.888889, 0, 0.16667))]
+        self.rightCells = [
+            mm.addGridCell(5, 1, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopRight, (-0.222222, 0, -1.5)),
+            mm.addGridCell(5, 2, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopRight, (-0.222222, 0, -1.16667)),
+            mm.addGridCell(5, 2, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopRight, (-0.222222, 0, -0.833333)),
+            mm.addGridCell(5, 2, -1.33333333333, 1.33333333333, -1.0, 1.0, self.a2dTopRight, (-0.222222, 0, -0.5))
+        ]
 
     def setCellsAvailable(self, cell_list, available):
         for cell in cell_list:
@@ -296,6 +306,9 @@ class ToonBase(OTPBase.OTPBase):
         self.downloadWatcher.cleanup()
         self.downloadWatcher = None
         return
+
+    def setFov(self, fov: float):
+        self.camLens.setMinFov(fov / (4. / 3.))
 
     def startShow(self, cr, launcherServer = None):
         self.cr = cr

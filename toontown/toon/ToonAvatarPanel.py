@@ -54,7 +54,8 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         self.frame = DirectFrame(
                                  image=gui.find('**/avatar_panel'),
                                  relief=None,
-                                 pos=(1.1, 100, 0.525))
+                                 parent=base.a2dTopRight,
+                                 pos=(-0.23, 100, -0.475))
 
         self.disabledImageColor = Vec4(1, 1, 1, 0.4)
         self.text0Color = Vec4(1, 1, 1, 1)
