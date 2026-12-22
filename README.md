@@ -9,7 +9,7 @@ Secondly, you will need to install this project's dependencies, which uses a spe
 $ pip install -r requirements.txt
 ```
 
-(NOTE: Only Panda3D wheels for 64-bit (amd64) Windows are provided as of writing, wheels for macOS and Linux are planned.  Until then, you will have to build Panda3D yourself, head on over to [our Panda3D fork](https://github.com/open-toontown/panda3d) and read the "Building Panda3D" section on the README file there.)
+(NOTE: Only Panda3D wheels for 64-bit (amd64) Windows and Apple Silicon (arm64) macOS (very untested) are provided as of writing, wheels for macOS and Linux are planned.  Until then, you will have to build Panda3D yourself, head on over to [our Panda3D fork](https://github.com/open-toontown/panda3d) and read the "Building Panda3D" section on the README file there.)
 
 # Starting the Server and Game
 To start the server and run the game locally, go to your platform directory (`win32` for Windows, `darwin` for Mac and `linux` for Linux), and make sure you start the following scripts in order:
