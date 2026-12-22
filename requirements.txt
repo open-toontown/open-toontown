@@ -1,3 +1,4 @@
 --extra-index-url https://opentoontown.littletooncat.com/simple
-panda3d==1.11.0.dev1+opentoontown
+panda3d==1.11.0.dev2+opentoontown
+types-panda3d==0.5.0+opentoontown
 pytz
