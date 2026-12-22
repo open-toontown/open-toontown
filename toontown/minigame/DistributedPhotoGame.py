@@ -133,7 +133,7 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         self.filmImage = loader.loadModel('phase_4/models/minigames/photogame_filmroll')
         self.filmImage.reparentTo(hidden)
         self.tripodModel = loader.loadModel('phase_4/models/minigames/toon_cannon')
-        self.filmPanel = DirectLabel(parent=hidden, relief=None, pos=(1.16, 0.0, 0.45), scale=0.65, text=str(self.filmCount), text_scale=0.2, text_fg=(0.95, 0.95, 0, 1), text_pos=(0.08, -0.15), text_font=ToontownGlobals.getSignFont(), image=self.filmImage, image_scale=Point3(1.0, 0.0, 0.85))
+        self.filmPanel = DirectLabel(parent=hidden, relief=None, pos=(-0.225, 0, -0.55), scale=0.65, text=str(self.filmCount), text_scale=0.2, text_fg=(0.95, 0.95, 0, 1), text_pos=(0.08, -0.15), text_font=ToontownGlobals.getSignFont(), image=self.filmImage, image_scale=Point3(1.0, 0.0, 0.85))
         self.filmPanelTitle = DirectLabel(parent=self.filmPanel, relief=None, pos=(0.08, 0, 0.04), scale=0.08, text=TTLocalizer.PhotoGameFilm, text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1))
         self.music = base.loader.loadMusic('phase_4/audio/bgm/MG_cannon_game.ogg')
         self.sndPhotoMove = base.loader.loadSfx('phase_4/audio/sfx/MG_cannon_adjust.ogg')
@@ -165,7 +165,33 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         self.subjectToon = Toon.Toon()
         self.addSound('zoom', 'Photo_zoom.ogg', 'phase_4/audio/sfx/')
         self.addSound('snap', 'Photo_shutter.ogg', 'phase_4/audio/sfx/')
+        self.accept('aspectRatioChanged', self.__aspectRatioChanged)
         return
+
+    def __aspectRatioChanged(self):
+        # Code taken from Toontown Realms.
+        self.screenSizeX = (base.a2dRight - base.a2dLeft) * self.screenSizeMult
+        self.screenSizeZ = (base.a2dTop - base.a2dBottom) * self.screenSizeMult
+
+        self.blackoutNode.setScale(self.screenSizeX * 2.2, 1, self.screenSizeZ * 2.2)
+
+        scale = self.screenSizeX / PhotoGameGlobals.ONSCREENASSIGNMENTS
+        Xoff = self.screenSizeX + 0.9
+        index = 0
+        for key in self.assignmentDataDict:
+            panel = self.assignmentDataDict[key][1]
+            panel.setX(Xoff - (scale * 1.61) * index)
+            panel.setZ(0.3)
+            panel['image_scale'] = Point3(1.6 * scale, 0.0, 1.75 * scale)
+
+            toon = self.assignmentDataDict[key][7]
+            scaleNode = toon.getParent()
+            bMin, bMax = toon.getTightBounds()
+            center = (bMin + bMax) / 2.0
+            corner = Vec3(bMax - center)
+            scaleNode.setScale(0.4 * scale / max(corner[0], corner[1], corner[2]))
+
+            index += 1
 
     def __setupCapture(self):
         self.captureCam = NodePath(Camera('CaptureCamera'))
@@ -892,7 +918,7 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         if not base.config.GetBool('endless-cannon-game', 0):
             self.timer.show()
             self.timer.countdown(self.data['TIME'], self.__gameTimerExpired)
-        self.filmPanel.reparentTo(aspect2d)
+        self.filmPanel.reparentTo(base.a2dTopRight)
         self.scoreMult = MinigameGlobals.getScoreMult(self.cr.playGame.hood.id)
         self.clockStopTime = None
         self.gameFSM.request('aim')
@@ -902,8 +928,8 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         self.generateAssignments(assignmentTemplates)
         self.generateAssignmentPanels()
         self.scorePanel = self.makeScoreFrame()
-        self.scorePanel.reparentTo(aspect2d)
-        self.scorePanel.setPos(1.05, 0.0, -0.725)
+        self.scorePanel.reparentTo(base.a2dBottomRight)
+        self.scorePanel.setPos(-0.3, 0, 0.85)
         self.updateAssignmentPanels()
         for subject in self.subjects:
             subject.useLOD(1000)
@@ -955,8 +981,8 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
 
         spacing = self.screenSizeX / PhotoGameGlobals.ONSCREENASSIGNMENTS * 1.61
         index = 0
-        Xoff = self.screenSizeX - 0.735
-        Zoff = -self.screenSizeZ + 0.25
+        Xoff = self.screenSizeX + 0.9
+        Zoff = 0.3
         for assignment in self.assignments:
             self.notify.debug('made assignment panel %s' % str(assignment))
             panel, texturePanel, toon = self.makeAssignmentPanel(assignment)
@@ -969,7 +995,7 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
              -4.0,
              6.0])
             panel.setR(rot)
-            textureBuffer = base.win.makeTextureBuffer('Photo Capture', 128, 128)
+            textureBuffer = base.win.makeTextureBuffer('Photo Capture', 512, 512)
             dr = textureBuffer.makeDisplayRegion()
             dr.setCamera(self.captureCam)
             texture = textureBuffer.getTexture()
@@ -1036,7 +1062,7 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         model, ival = self.makeFrameModel(assignedToon)
         if assignedToon:
             assignedToon.loop(assignment[1])
-        model.reparentTo(aspect2d)
+        model.reparentTo(base.a2dBottomLeft)
         assignedToon.setH(172)
         assignedToon.setZ(-1.2)
         assignedToon.setY(100.0)
@@ -1045,7 +1071,6 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
             assignedToon.setH(160)
             assignedToon.setZ(-0.6)
         model.setH(0)
-        model.setScale(1.0)
         model['text'] = ' '
         assignedToon.setY(-100.0)
         model.setY(-10.0)
@@ -1059,7 +1084,7 @@ class DistributedPhotoGame(DistributedMinigame, PhotoGameBase.PhotoGameBase):
         for index in range(NUMSTARS):
             star = DirectLabel(parent=starParent, image=starImage, image_color=(1, 1, 1, 1), image_scale=Point3(STARSIZE, 0.0, STARSIZE), relief=None)
             star.setX(STARSIZE * -0.5 * float(NUMSTARS) + float(index + 0.5) * STARSIZE)
-            star.setZ(-0.05 - STARSIZE)
+            star.setZ(-0.1 - STARSIZE)
             self.starDict[model].append(star)
             self.starParentDict[model] = starParent
             star.hide()

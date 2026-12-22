@@ -140,7 +140,7 @@ class DistributedTreasure(DistributedObject.DistributedObject):
         flytime = 1.0
         track = Sequence(LerpPosInterval(self.nodePath, flytime, pos=Point3(0, 0, 3), startPos=self.nodePath.getPos(), blendType='easeInOut'), Func(self.nodePath.detachNode), Func(self.ignore, avatarGoneName))
         if self.shadow:
-            self.treasureFlyTrack = Sequence(HideInterval(self.dropShadow), track, ShowInterval(self.dropShadow), name=self.uniqueName('treasureFlyTrack'))
+            self.treasureFlyTrack = Sequence(Func(self.dropShadow.hide), track, Func(self.dropShadow.show), name=self.uniqueName('treasureFlyTrack'))
         else:
             self.treasureFlyTrack = Sequence(track, name=self.uniqueName('treasureFlyTrack'))
         self.treasureFlyTrack.start()

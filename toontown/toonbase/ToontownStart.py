@@ -104,9 +104,5 @@ autoRun = ConfigVariableBool('toontown-auto-run', 1)
 if autoRun and launcher.isDummy() and (not Thread.isTrueThreads() or __name__ == '__main__'):
     try:
         base.run()
-    except SystemExit:
-        raise
     except:
-        from otp.otpbase import PythonUtil
-        print(PythonUtil.describeException())
         raise
