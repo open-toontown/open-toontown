@@ -1,3 +1,4 @@
+import sys
 from panda3d.core import *
 from toontown.toonbase.ToonBaseGlobal import *
 from .DistributedMinigame import *
@@ -234,6 +235,11 @@ class DistributedPairingGame(DistributedMinigame):
         self.orthoWalk = OrthoWalk(orthoDrive, broadcast=not self.isSinglePlayer())
         self.orthoWalk.start()
         self.accept('insert', self.__flipKeyPressed)
+        if sys.platform == 'darwin':
+            # for fn delete key on macOS, panda3d uses the raw-delete event.
+            self.accept('raw-delete', self.__flipKeyPressed)
+        else:
+            self.accept('delete', self.__flipKeyPressed)
         self.accept('delete', self.__flipKeyPressed)
         self.accept('time-control', self.__beginSignal)
         self.accept('time-control-up', self.__endSignal)
