@@ -1,3 +1,4 @@
+### NOTE: This branch (which was formerly the develop branch) has been deprecated and archived in favor of [OtpGo](https://github.com/LittleToonCat/OtpGo).  The usage of this branch is not recommended, as public development of Astron had ended as of October 2026.
 # Open Toontown
 This repository contains the code for Open Toontown, based on the latest version of Disney's Toontown Online (sv1.0.47.38).
 
