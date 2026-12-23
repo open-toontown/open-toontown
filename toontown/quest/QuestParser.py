@@ -8,7 +8,7 @@ from panda3d.core import *
 from panda3d.otp import *
 from panda3d.toontown import *
 from direct.showbase import DirectObject
-from . import BlinkingArrows
+from .BlinkingArrows import BlinkingArrows
 from toontown.toon import ToonHeadFrame
 from toontown.char import CharDNA
 from toontown.suit import SuitDNA
@@ -30,6 +30,10 @@ def init():
      'camera': camera,
      'hidden': hidden,
      'aspect2d': aspect2d,
+     'a2dBottomLeft': base.a2dBottomLeft,
+     'a2dBottomRight': base.a2dBottomRight,
+     'a2dTopLeft': base.a2dTopLeft,
+     'a2dTopRight': base.a2dTopRight,
      'localToon': base.localAvatar,
      'laffMeter': base.localAvatar.laffMeter,
      'inventory': base.localAvatar.inventory,
@@ -41,7 +45,7 @@ def init():
      'bookCloseButton': base.localAvatar.book.bookCloseButton,
      'chatNormalButton': base.localAvatar.chatMgr.normalButton,
      'chatScButton': base.localAvatar.chatMgr.scButton,
-     'arrows': BlinkingArrows.BlinkingArrows()})
+     'arrows': BlinkingArrows()})
 
 
 def clear():
@@ -937,12 +941,13 @@ class NPCMoviePlayer(DirectObject.DirectObject):
         return Func(self.toon.chatMgr.obscure, val0, val1)
 
     def parseArrowsOn(self, line):
-        arrows = self.getVar('arrows')
-        token, x1, y1, h1, x2, y2, h2 = line
-        return Func(arrows.arrowsOn, x1, y1, h1, x2, y2, h2)
+        arrows: BlinkingArrows = self.getVar('arrows')
+        token, parentName, x1, y1, h1, x2, y2, h2 = line
+        parent: NodePath = self.getVar(parentName)
+        return Func(arrows.arrowsOn, parent, x1, y1, h1, x2, y2, h2)
 
     def parseArrowsOff(self, line):
-        arrows = self.getVar('arrows')
+        arrows: BlinkingArrows = self.getVar('arrows')
         return Func(arrows.arrowsOff)
 
     def parseStartThrob(self, line):

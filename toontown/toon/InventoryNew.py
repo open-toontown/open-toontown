@@ -80,7 +80,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def show(self):
         if self.tutorialFlag:
-            self.tutArrows.arrowsOn(-0.43, -0.12, 180, -0.43, -0.24, 180, onTime=1.0, offTime=0.2)
+            self.tutArrows.arrowsOn(aspect2d, -0.43, -0.12, 180, -0.43, -0.24, 180, onTime=1.0, offTime=0.2)
             if self.numItem(THROW_TRACK, 0) == 0:
                 self.tutArrows.arrow1.reparentTo(hidden)
             else:

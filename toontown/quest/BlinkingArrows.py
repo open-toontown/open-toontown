@@ -18,8 +18,9 @@ class BlinkingArrows:
         del self.arrow1
         del self.arrow2
 
-    def arrowsOn(self, x1, y1, h1, x2, y2, h2, onTime = 0.75, offTime = 0.75):
+    def arrowsOn(self, parent, x1, y1, h1, x2, y2, h2, onTime = 0.75, offTime = 0.75):
         self.stopArrowsFlashing()
+        self.parent = parent
         self.arrow1.setBin('gui-popup', 0)
         self.arrow2.setBin('gui-popup', 0)
         self.arrow1.reparentTo(self.parent)
