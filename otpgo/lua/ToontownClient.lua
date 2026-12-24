@@ -53,6 +53,20 @@ function saveAccountBridge()
     assert(not err, err)
 end
 
+WHITELIST = {}
+function readWhitelist()
+    local io = require("io")
+    local f, err = io.open("../resources/phase_3/etc/twhitelist.dat")
+    assert(not err, err)
+    for line in f:lines() do
+        WHITELIST[line] = true
+    end
+end
+readWhitelist()
+print("ToontownClient: Successfully loaded whitelist.")
+
+avatarSpeedChatPlusStates = {}
+
 NAME_PATTERNS = {}
 
 -- Read name patterns:
@@ -627,6 +641,9 @@ function handleSetAvatar(client, dgi)
 
     -- Let the UberDOG know about our avatar usage (going offline).
     sendUsage(client, userTable.playToken, userTable.openChat, avatarId, 0, accountId, userTable.isPaid, true)
+
+    -- Store our SpeedChat+ state
+    avatarSpeedChatPlusStates[avatarId] = userTable.speedChatPlus
 end
 
 function sendUsage(client, playToken, openChat, priorAvatar, newAvatar, accountId, isPaid, postRemove)
@@ -719,6 +736,8 @@ function clearAvatar(client)
 
     -- Undeclare all friends.
     client:undeclareAllObjects()
+
+    avatarSpeedChatPlusStates[userTable.avatarId] = nil
 
     userTable.avatarId = nil
     userTable.friendsList = nil
@@ -984,7 +1003,7 @@ function handleMakeFriend(client, dgi)
     -- Declare the object's existance so they can teleport.
     client:declareObject(friendId, "DistributedToon")
 
-    client:writeServerEvent("made-friends", "MewtwoClient", string.format("%d|%d", userTable.avatarId, friendId))
+    client:writeServerEvent("made-friends", "ToontownClient", string.format("%d|%d", userTable.avatarId, friendId))
 
     -- Check if the friend is online (in case someone redeems a
     -- code while they're offline)
@@ -1016,12 +1035,12 @@ function handleClientRemoveFriend(client, friendId)
             client:packFieldToDatagram(dg, "DistributedToon", "setFriendsList", {userTable.friendsList}, true)
             client:routeDatagram(dg)
 
-            client:writeServerEvent("removed-friend", "MewtwoClient", string.format("%d|%d", userTable.avatarId, friendId))
+            client:writeServerEvent("removed-friend", "ToontownClient", string.format("%d|%d", userTable.avatarId, friendId))
 
             -- Update the other friend's list as well.
             local function queryFriendsListResponse(doId, success, fields)
                 if not success then
-                    client:error(string.format("MewtwoClient: handleClientRemoveFriend: Unable to get friends list for friendId: %d", friendId))
+                    client:error(string.format("ToontownClient: handleClientRemoveFriend: Unable to get friends list for friendId: %d", friendId))
                     return
                 end
                 if fields.setFriendsList ~= nil then
@@ -1047,3 +1066,205 @@ function handleClientRemoveFriend(client, friendId)
     client:error(string.format("handleClientRemoveFriend: friend %d not found!", friendId))
 end
 
+function filterWhitelist(message, filterOverride)
+    local modifications = {}
+    local wordsToSub = {}
+    local offset = 0
+
+    if filterOverride then
+        local cleanMessage = "*"
+        table.insert(modifications, {0, 0})
+        return cleanMessage, modifications
+    end
+
+    local function stripLeadingAndTrailingPunctuation(word, reversed)
+        -- Disney just stripped punctuation from the start and end of the word. This allows words with punctuation to be in the whitelist.
+        local pattern = "[.,?!]+"
+        local strippedWord = word
+        local matchStart, matchEnd = string.find(strippedWord, pattern)
+
+        -- Strip leading characters.
+        if matchStart == 1 then
+            strippedWord = string.sub(strippedWord, matchEnd + 1)
+        end
+
+        -- We will reverse the word and call ourself again if we haven't already, to make checking for trailing characters easier.
+        local reversedWord = string.reverse(strippedWord)
+
+        if not reversed then
+            return stripLeadingAndTrailingPunctuation(reversedWord, true)
+        end
+
+        -- Return the reversed word. This will actually be the normal word since we only get here in the reversed call.
+        return reversedWord
+    end
+
+    local function isWordOnWhitelist(word)
+        local wordToFind = string.lower(word)
+
+        -- If the word is already on the whitelist, we can return immediately.
+        if WHITELIST[wordToFind] then
+            return true
+        end
+
+        wordToFind = stripLeadingAndTrailingPunctuation(wordToFind, false)
+
+        -- Now return whether the word is in the whitelist.
+        return WHITELIST[wordToFind]
+    end
+
+    -- Match any character except spaces.
+    for word in string.gmatch(message, "[^%s]*") do
+        if filterOverride == true or word ~= "" and isWordOnWhitelist(word) ~= true then
+            table.insert(modifications, {offset, offset + string.len(word) - 1})
+            table.insert(wordsToSub, word)
+        end
+        if word ~= "" then
+            offset = offset + string.len(word) + 1
+        end
+    end
+    local cleanMessage = message
+    for _, modification in ipairs(modifications) do
+        local length = modification[2] - modification[1] + 1
+        cleanMessage = string.sub(cleanMessage, 0, modification[1]) .. string.rep("*", length) .. string.sub(cleanMessage, modification[1] + 1 + length)
+    end
+
+    return cleanMessage, modifications
+end
+
+-- setTalk from client
+function handleClientDistributedToon_setTalk(client, doId, fieldId, data)
+    -- The data is safe to use, as the ranges has already been
+    -- verified by the server prior to calling this function.
+
+    local userTable = client:userTable()
+    local accountId = userTable.accountId
+    local avatarId = userTable.avatarId
+    local avatarName = userTable.avatarName
+
+    -- All other data are blank values, except for chat.
+    local message = data[4] --chat
+
+    -- Log it for moderation purposes.
+    local cleanMessage, _ = filterWhitelist(message, false)
+    client:writeServerEvent("chat-message", "ToontownClient", string.format("%d|%d|%s|%s", accountId, avatarId, message, cleanMessage))
+
+    local dg = datagram:new()
+    -- We set the sender field to the doId instead of our channel to make sure
+    -- we can receive the broadcast.
+    dg:addServerHeader(doId, doId, STATESERVER_OBJECT_UPDATE_FIELD)
+    dg:addUint32(doId)
+    client:packFieldToDatagram(dg, "DistributedToon", "setTalk", {avatarId, accountId, avatarName, message, {}, 0}, true)
+    client:routeDatagram(dg)
+end
+
+-- setTalk from server
+function handleDistributedToon_setTalk(client, doId, fieldId, data)
+    -- The data is safe to use, as the ranges has already been
+    -- verified by the server prior to calling this function.
+
+    local userTable = client:userTable()
+
+    local avatarId = data[1]
+    local accountId = data[2]
+    local avatarName = data[3]
+    local message = data[4]
+    -- The rest are intentionally left blank.
+    local modifications = {}
+
+    local shouldFilterMessage = true
+    local notSecretFriends = true
+    if userTable.friendsList ~= nil then
+        if avatarId == userTable.avatarId then
+            -- That's us.  Don't filter from whitelist
+            -- if one of our friends is a true friend
+            for i, v in ipairs(userTable.friendsList) do
+                if userTable.friendsList[i][2] == 1 then
+                    shouldFilterMessage = false
+                    notSecretFriends = false
+                    break
+                end
+            end
+        else
+            -- That's a different person.  Check if that person
+            -- is a true friend:
+            for i, v in ipairs(userTable.friendsList) do
+                if userTable.friendsList[i][1] == avatarId and userTable.friendsList[i][2] == 1 then
+                    shouldFilterMessage = false
+                    notSecretFriends = false
+                    break
+                end
+            end
+        end
+    end
+
+    -- Special cases
+    local filterOverride = true
+
+    -- sender, receiver
+    if (avatarSpeedChatPlusStates[avatarId] and userTable.speedChatPlus) or (notSecretFriends == false) then
+        filterOverride = false
+    end
+
+    if shouldFilterMessage then
+        message, modifications = filterWhitelist(message, filterOverride)
+    end
+
+    local dg = datagram:new()
+    dg:addUint16(CLIENT_OBJECT_UPDATE_FIELD)
+    dg:addUint32(doId)
+    client:packFieldToDatagram(dg, "DistributedToon", "setTalk", {avatarId, accountId, avatarName, message, modifications, 0}, true)
+    client:sendDatagram(dg)
+end
+
+function handleClientDistributedToon_setTalkWhisper(client, doId, fieldId, data)
+    -- The data is safe to use, as the ranges has already been
+    -- verified by the server prior to calling this function.
+
+    local userTable = client:userTable()
+    local accountId = userTable.accountId
+    local avatarId = userTable.avatarId
+    local avatarName = userTable.avatarName
+
+    -- All other data are blank values, except for chat.
+    local message = data[4] --chat
+
+    if message == "" then
+        return
+    end
+
+    local cleanMessage, modifications = filterWhitelist(message)
+    -- Check friends list if what we're sending this too is a true friend:
+    if userTable.friendsList ~= nil then
+        for i, v in ipairs(userTable.friendsList) do
+            if v[1] == doId and v[2] == 1 then
+                -- Send unfiltered message
+                cleanMessage, modifications = message, {}
+            end
+        end
+    end
+
+     -- Log it for moderation purposes.
+     client:writeServerEvent("chat-message-whisper", "ToontownClient", string.format("%d|%d|%s|%s", avatarId, doId, message, cleanMessage))
+
+    local dg = datagram:new()
+    -- We set the sender field to the doId instead of our channel to make sure
+    -- we can receive the broadcast.
+    dg:addServerHeader(doId, doId, STATESERVER_OBJECT_UPDATE_FIELD)
+    dg:addUint32(doId)
+    client:packFieldToDatagram(dg, "DistributedToon", "setTalkWhisper", {avatarId, accountId, avatarName, cleanMessage, modifications, 0}, true)
+    client:routeDatagram(dg)
+end
+
+-- sendMessage from client
+function handleClientCentralLogger_sendMessage(client, doId, fieldId, data)
+    -- The data is safe to use, as the ranges has already been
+    -- verified by the server prior to calling this function.
+    local category = data[1]
+    local eventString = data[2]
+    local targetDISLId = data[3]
+    local targetAvId = data[4]
+
+    local toLog = eventString .. "|" .. string.format("%d", targetDISLId) .. "|" .. string.format("%d", targetAvId)
+    client:writeServerEvent(category, "CentralLogger", toLog)
+end
