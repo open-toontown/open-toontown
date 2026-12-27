@@ -11,6 +11,9 @@ class LoginWebPlayTokenAccount(LoginTTAccount.LoginTTAccount):
     def createAccount(self, loginName, password, data):
         pass
 
+    def supportsAuthenticateDelete(self):
+        return False
+
     def authorize(self, loginName, password):
         self.playToken = password
         self.playTokenIsEncrypted = 1

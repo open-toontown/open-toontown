@@ -31,6 +31,16 @@ function table.shallow_copy(t)
     return t2
 end
 
+-- Return the first index with the given value (or nil if not found).
+function table.index(array, value)
+    for i, v in ipairs(array) do
+        if v == value then
+            return i
+        end
+    end
+    return nil
+end
+
 function table.find(t, value)
     for i, v in ipairs(t) do
         if v == value then

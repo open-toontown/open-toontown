@@ -158,6 +158,12 @@ function receiveDatagram(client, dgi)
         handleClientRemoveFriend(client, dgi:readUint32())
     elseif msgType == CLIENT_OBJECT_LOCATION then
         client:setLocation(dgi)
+    elseif msgType == CLIENT_DELETE_AVATAR then
+        handleClientDeleteAvatar(client, dgi)
+    elseif msgType == CLIENT_GET_AVATAR_DETAILS then
+        handleGetAvatarDetails(client, dgi, "DistributedToon", CLIENT_GET_AVATAR_DETAILS_RESP)
+    elseif msgType == CLIENT_GET_PET_DETAILS then
+        handleGetAvatarDetails(client, dgi, "DistributedPet", CLIENT_GET_PET_DETAILS_RESP)
     else
         client:sendDisconnect(CLIENT_DISCONNECT_GENERIC, string.format("Unknown message type: %d", msgType), true)
         return
@@ -1064,6 +1070,132 @@ function handleClientRemoveFriend(client, friendId)
         end
     end
     client:error(string.format("handleClientRemoveFriend: friend %d not found!", friendId))
+end
+
+function handleGetAvatarDetails(client, dgi, className, responseMsg)
+    local doId = dgi:readUint32()
+
+    local function queryAvatarResponse(doId, success, fields)
+        resp = datagram:new()
+        resp:addUint16(responseMsg)
+        resp:addUint32(doId)
+
+        if not success then
+            client:error(string.format("handleGetAvatarDetails: Unable to get avatar: %d", doId))
+            resp:addUint8(1) -- error
+            client:sendDatagram(resp)
+            return
+        end
+
+        resp:addUint8(0) -- error
+        for _, field in ipairs(fields) do
+            local name = field[1]
+            local value = field[2]
+            client:packFieldToDatagram(resp, className, name, value, false)
+        end
+        client:sendDatagram(resp)
+    end
+    client:getAllRequiredFromDatabase(doId, className, queryAvatarResponse)
+end
+
+function handleClientDeleteAvatar(client, dgi)
+    local avatarId = dgi:readUint32()
+
+    local userTable = client:userTable()
+
+    local isAvInList = checkIsAvInList(avatarId, userTable.avatars)
+    if not isAvInList then
+        client:sendDisconnect(CLIENT_DISCONNECT_GENERIC, string.format("Avatar %d not in list.", avatarId), true)
+        return
+    end
+
+    client:getDatabaseValues(userTable.accountId, "Account", {"ACCOUNT_AV_SET_DEL", "HOUSE_ID_SET"}, function (doId, success, fields)
+        if not success then
+            client:sendDisconnect(CLIENT_DISCONNECT_ACCOUNT_ERROR, "The Account object was unable to be queried.", true)
+            return
+        end
+
+        local index = table.index(userTable.avatars, avatarId)
+
+        -- Remove avatar from list
+        userTable.avatars[index] = 0
+
+        print(inspect(fields))
+
+        -- Add avatar to deleted avatar list as well
+        if table.contains(fields, "ACCOUNT_AV_SET_DEL") then
+            table.insert(fields.ACCOUNT_AV_SET_DEL, {avatarId, os.time()})
+        else
+            fields.ACCOUNT_AV_SET_DEL = {{avatarId, os.time()}}
+        end
+
+        -- Reset house. (EstateAI will take care of setSlotToonId and setSlotItems)
+        if table.contains(fields, "HOUSE_ID_SET") then
+            fields.HOUSE_ID_SET[index] = 0
+        else
+            fields.HOUSE_ID_SET = {0, 0, 0, 0, 0, 0}
+        end
+
+        client:setDatabaseValues(userTable.accountId, "Account", {
+            ACCOUNT_AV_SET = userTable.avatars,
+            ACCOUNT_AV_SET_DEL = fields.ACCOUNT_AV_SET_DEL,
+            HOUSE_ID_SET = fields.HOUSE_ID_SET
+        })
+
+        client:userTable(userTable)
+
+        client:writeServerEvent("deleted-avatar", "ToontownClient", string.format("%d", avatarId))
+
+        client:getDatabaseValues(avatarId, "DistributedToon", {"setFriendsList"}, function (doId, success, fields)
+            if not success then
+                client:warn(string.format("handleClientDeleteAvatar: queryAvatarResponse: Avatar %d not found"))
+                -- Send avatar deletion response
+                handleGetAvatars(client, true)
+                return
+            end
+
+            local friendsList = fields.setFriendsList[1]
+
+            local function queryFriendResponse(friendId, success, friendFields)
+                if not success then
+                    client:error(string.format("handleClientDeleteAvatar: Unable to get friends list for friendId: %d", friendId))
+                    return
+                end
+
+                if friendFields.setFriendsList ~= nil then
+                    for i, v in ipairs(friendFields.setFriendsList[1]) do
+                        if v[1] == avatarId then
+                            friendFields.setFriendsList[1][i] = nil
+
+                            -- Update the object itself
+                            local dg = datagram:new()
+                            dg:addServerHeader(friendId, 0, STATESERVER_OBJECT_UPDATE_FIELD)
+                            dg:addUint32(friendId)
+                            client:packFieldToDatagram(dg, "DistributedToon", "setFriendsList", friendFields.setFriendsList, true)
+                            client:routeDatagram(dg)
+                            return
+                        end
+                    end
+                end
+            end
+
+            -- Fetch every friend and delete the newly-deleted avatar
+            -- out of their friends lists.
+            for i, pair in ipairs(friendsList) do
+                local friendId = pair[1]
+                client:getDatabaseValues(friendId, "DistributedToon", {"setFriendsList"}, queryFriendResponse)
+            end
+
+            -- Clear out their friends list in case someone wants
+            -- them restored.
+            client:setDatabaseValues(avatarId, "DistributedToon", {
+                setFriendsList = {{}}
+            })
+
+            -- Send avatar deletion response
+            handleGetAvatars(client, true)
+        end)
+    end)
 end
 
 function filterWhitelist(message, filterOverride)

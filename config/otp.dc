@@ -43,9 +43,9 @@ dclass Account {
   string DcObjectType db;
   uint32array ACCOUNT_AV_SET = [0,0,0,0,0,0] required db;
   uint32array pirateAvatars = [0,0,0,0,0,0] required db;
-  uint32array HOUSE_ID_SET db;
-  uint32 ESTATE_ID db;
-  AvatarPendingDel ACCOUNT_AV_SET_DEL[] db;
+  uint32array HOUSE_ID_SET = [0,0,0,0,0,0] db;
+  uint32 ESTATE_ID = 0 db;
+  AvatarPendingDel ACCOUNT_AV_SET_DEL[] = [] db;
   string PLAYED_MINUTES db;
   string PLAYED_MINUTES_PERIOD db;
   string CREATED db;
