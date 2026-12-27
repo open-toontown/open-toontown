@@ -1,3 +1,5 @@
+### Note: This is the "legacy" branch.  This branch preserves the original server communication as it was from the 2013 client (sv1.0.47.38).  Any drastic server-sided changes (mainly the .dc files) are forbidden, although client only changes are permitted.  It is also not recommended to use for new projects for security reasons, you should be using the "develop" branch instead.
+
 # Open Toontown
 This repository contains the code for Open Toontown, based on the latest version of Disney's Toontown Online (sv1.0.47.38).
 
