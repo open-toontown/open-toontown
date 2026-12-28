@@ -712,10 +712,8 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                 toon = DistributedToonAI.DistributedToonAI(self.air)
                 toon.doId = toonId
                 empty = InventoryBase.InventoryBase(toon)
-                toon.b_setInventory(empty.makeNetString())
-                toon.b_setHp(0)
-                db = DatabaseObject.DatabaseObject(self.air, toonId)
-                db.storeObject(toon, ['setInventory', 'setHp'])
+                toon.d_setInventory(empty.makeNetString())
+                toon.d_setHp(0)
                 self.notify.info('killing mem leak from temporary DistributedToonAI %d' % toonId)
                 toon.deleteDummy()
         return
