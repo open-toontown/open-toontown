@@ -880,6 +880,18 @@ dclass DistributedMintSuit : DistributedFactorySuit {
 dclass DistributedStageSuit : DistributedFactorySuit {
 };
 
+struct BattleExperience {
+  int32 id;
+  int16 originalExperience[];
+  int16 earnedExperience[];
+  uint32 originalQuests[];
+  int16 items[];
+  int16 missedItems[];
+  int16 originalMerits[];
+  int16 merits[];
+  uint32 parts[];
+};
+
 dclass DistributedBossCog : DistributedNode {
   setDNAString(blob) required broadcast db;
   setToonIds(uint32array, uint32array, uint32array) broadcast ram;
@@ -890,7 +902,7 @@ dclass DistributedBossCog : DistributedNode {
   avatarNearEnter() airecv clsend;
   avatarNearExit() airecv clsend;
   toonDied(uint32) broadcast;
-  setBattleExperience(int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, uint8array, int16array, uint32array) required broadcast ram;
+  setBattleExperience(BattleExperience experiences[], uint8array deathList, int16array uberList, uint32array helpfulToonsList) required broadcast ram;
   zapToon(int16/10, int16/10, int16/10, int16/10, int16/10, int16/10, int8/100, int8/100, uint8, int16) airecv clsend;
   showZapToon(uint32, int16/10, int16/10, int16/10, int16/10, int16/10, int16/10, uint8, int16) broadcast;
   setAttackCode(uint8, uint32) broadcast;
@@ -996,21 +1008,57 @@ dclass DistributedCashbotBossGoon : DistributedCashbotBossObject {
   destroyGoon() broadcast clsend airecv;
 };
 
+struct ToonAttack {
+  int8 toonIndex;
+  int8 attackTrack;
+  int8 attackLevel;
+  int32 targetId;
+  int16 damages[];
+  int16 accuracyBonus;
+  int16 damageBonus;
+  int16 knockbackBonuses[];
+  int8 died[];
+  int8 revived[];
+};
+
+struct SuitAttack {
+  int8 suitIndex;
+  int8 attackId;
+  int8 targetId;
+  int16 damages[];
+  int8 died;
+  int8 attackBeforeToons;
+  int8 taunt;
+};
+
 dclass DistributedBattleBase : DistributedObject {
-  setLevelDoId(uint32) required broadcast ram;
-  setBattleCellId(uint32) required broadcast ram;
+  // These two values are for level battles only. We need them to be here
+  // so that they get set before setMembers. If we modify all of the battle
+  // code so that everything in a battle is parented to the battle, we can
+  // move these back.
+  setLevelDoId(uint32 levelDoId) required broadcast ram;
+  setBattleCellId(uint32 battleCellId) required broadcast ram;
   setInteractivePropTrackBonus(int8) required broadcast ram;
-  setPosition(int16/10, int16/10, int16/10) required broadcast ram;
-  setZoneId(uint32) required broadcast ram;
-  setInitialSuitPos(int16/10, int16/10, int16/10) required broadcast ram;
-  setMembers(uint32array, string, string, string, string, string, uint32array, string, string, string, string, int16) required broadcast ram;
-  adjust(int16) broadcast;
-  setMovie(int8, uint32array, uint32array, int8, int8, int8, int32, int16array, int16, int16, int16array, int8, int8, int8, int8, int8, int32, int16array, int16, int16, int16array, int8, int8, int8, int8, int8, int32, int16array, int16, int16, int16array, int8, int8, int8, int8, int8, int32, int16array, int16, int16, int16array, int8, int8, int8, int8, int8, int16array, int8, int8, int8, int8, int8, int8, int16array, int8, int8, int8, int8, int8, int8, int16array, int8, int8, int8, int8, int8, int8, int16array, int8, int8, int8) required broadcast ram;
-  setChosenToonAttacks(uint32array, int16array, int16array, int32array) broadcast ram;
-  setBattleExperience(int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, int32, int16array, int16array, uint32array, int16array, int16array, int16array, int16array, uint32array, uint8array, int16array, uint32array) required broadcast ram;
+  setPosition(int16 x / 10, int16 y / 10, int16 z / 10) required broadcast ram;
+  setZoneId(uint32 zoneId) required broadcast ram;
+  setInitialSuitPos(int16 x / 10, int16 y / 10, int16 z / 10) required broadcast ram;
+  setMembers(uint32array suits, string suitsJoining, string suitsPending, string suitsActive, string suitsLured, string suitTraps,
+             uint32array toons, string toonsJoining, string toonsPending, string toonsActive, string toonsRunning,
+             int16 timestamp) required broadcast ram;
+
+  adjust(int16 timestamp) broadcast;
+
+  setMovie(int8 active, uint32array toons, uint32array suits, ToonAttack toonAttacks[], SuitAttack suitAttacks[]) required broadcast ram;
+
+  setChosenToonAttacks(uint32array ids, int16array tracks, int16array levels, int32array targets) broadcast ram;
+  setBattleExperience(BattleExperience experiences[], uint8array deathList, int16array uberList, uint32array helpfulToonsList) required broadcast ram;
+  // Used by DistributedBattle and DistributedBattleFinal
   denyLocalToonJoin();
-  setBossBattle(uint8) required broadcast ram;
-  setState(string, int16) required broadcast ram;
+
+  setBossBattle(uint8 value) required broadcast ram;
+  setState(string state, int16 timestamp) required broadcast ram;
+
+  // Messages to the server
   faceOffDone() airecv clsend;
   toonRequestJoin(int16/10, int16/10, int16/10) airecv clsend;
   toonRequestRun() airecv clsend;
@@ -1019,9 +1067,9 @@ dclass DistributedBattleBase : DistributedObject {
   timeout() airecv clsend;
   movieDone() airecv clsend;
   rewardDone() airecv clsend;
-  joinDone(uint32) airecv clsend;
-  requestAttack(int8, int8, int32) airecv clsend;
-  requestPetProxy(uint32) airecv clsend;
+  joinDone(uint32 avId) airecv clsend;
+  requestAttack(int8 track, int8 level, int32 avId) airecv clsend;
+  requestPetProxy(uint32 petProxyId) airecv clsend;
 };
 
 dclass DistributedBattle : DistributedBattleBase {

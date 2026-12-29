@@ -81,8 +81,8 @@ def getToonAttack(id, track = NO_ATTACK, level = -1, target = -1):
      0,
      0,
      [],
-     0,
-     0]
+     [],
+     []]
 
 
 def getDefaultSuitAttacks():
@@ -90,28 +90,28 @@ def getDefaultSuitAttacks():
       NO_ATTACK,
       -1,
       [],
-      0,
+      [],
       0,
       0],
      [NO_ID,
       NO_ATTACK,
       -1,
       [],
-      0,
+      [],
       0,
       0],
      [NO_ID,
       NO_ATTACK,
       -1,
       [],
-      0,
+      [],
       0,
       0],
      [NO_ID,
       NO_ATTACK,
       -1,
       [],
-      0,
+      [],
       0,
       0]]
     return suitAttacks

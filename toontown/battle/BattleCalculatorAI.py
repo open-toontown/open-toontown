@@ -165,7 +165,7 @@ class BattleCalculatorAI:
             prevAtkId = self.toonAtkOrder[currAtk - 1]
             prevAttack = self.battle.toonAttacks[prevAtkId]
             prevAtkTrack = self.__getActualTrack(prevAttack)
-            lure = atkTrack == LURE and (not attackAffectsGroup(atkTrack, atkLevel, 
+            lure = atkTrack == LURE and (not attackAffectsGroup(atkTrack, atkLevel,
              attack[TOON_TRACK_COL]) and attack[TOON_TGT_COL] in self.successfulLures or attackAffectsGroup(atkTrack, atkLevel, attack[TOON_TRACK_COL]))
             if atkTrack == prevAtkTrack and (attack[TOON_TGT_COL] == prevAttack[TOON_TGT_COL] or lure):
                 if prevAttack[TOON_ACCBONUS_COL] == 1:
@@ -678,10 +678,10 @@ class BattleCalculatorAI:
                 if currTarget.getHP() <= 0:
                     if currTarget.getSkeleRevives() >= 1:
                         currTarget.useSkeleRevive()
-                        attack[SUIT_REVIVE_COL] = attack[SUIT_REVIVE_COL] | 1 << position
+                        attack[SUIT_REVIVE_COL].append(position)
                     else:
                         self.suitLeftBattle(targetId)
-                        attack[SUIT_DIED_COL] = attack[SUIT_DIED_COL] | 1 << position
+                        attack[SUIT_DIED_COL].append(position)
                         if self.notify.getDebug():
                             self.notify.debug('Suit' + str(targetId) + 'bravely expired in combat')
 
@@ -736,12 +736,12 @@ class BattleCalculatorAI:
         position = self.battle.activeSuits.index(tgt)
         currAtkTrack = self.__getActualTrack(currAtk)
         lastAtkTrack = self.__getActualTrack(lastAtk)
-        if currAtkTrack == lastAtkTrack and lastAtk[SUIT_DIED_COL] & 1 << position and self.__attackHasHit(currAtk, suit=0):
+        if currAtkTrack == lastAtkTrack and position in lastAtk[SUIT_DIED_COL] and self.__attackHasHit(currAtk, suit=0):
             if self.notify.getDebug():
                 self.notify.debug('Clearing suit died for ' + str(tgt.getDoId()) + ' at position ' + str(position) + ' from toon attack ' + str(lastAtk[TOON_ID_COL]) + ' and setting it for ' + str(currAtk[TOON_ID_COL]))
-            lastAtk[SUIT_DIED_COL] = lastAtk[SUIT_DIED_COL] ^ 1 << position
+            lastAtk[SUIT_DIED_COL].remove(position)
             self.suitLeftBattle(tgt.getDoId())
-            currAtk[SUIT_DIED_COL] = currAtk[SUIT_DIED_COL] | 1 << position
+            currAtk[SUIT_DIED_COL].append(position)
 
     def __addDmgToBonuses(self, dmg, attackIndex, hp=1):
         toonId = self.toonAtkOrder[attackIndex]
@@ -1203,7 +1203,7 @@ class BattleCalculatorAI:
                     if self.notify.getDebug():
                         self.notify.debug('Toon %d has died, removing' % t)
                     self.toonLeftBattle(t)
-                    attack[TOON_DIED_COL] = attack[TOON_DIED_COL] | 1 << position
+                    attack[TOON_DIED_COL].append(position)
                 if self.notify.getDebug():
                     self.notify.debug('Toon ' + str(t) + ' takes ' + str(attack[SUIT_HP_COL][position]) + ' damage')
                 self.toonHPAdjusts[t] -= attack[SUIT_HP_COL][position]

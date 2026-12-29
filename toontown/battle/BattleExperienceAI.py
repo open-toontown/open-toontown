@@ -15,41 +15,31 @@ def getBattleExperience(numToons, activeToons, toonExp, toonSkillPtsGained, toon
     if helpfulToonsList == None:
         BattleExperienceAINotify.warning('=============\nERROR ERROR helpfulToons=None in assignRewards , tell Red')
     p = []
+    experiences = []
     for k in range(numToons):
         toon = None
         if k < len(activeToons):
             toonId = activeToons[k]
             toon = simbase.air.doId2do.get(toonId)
         if toon == None:
-            p.append(-1)
-            p.append([0, 0, 0, 0, 0, 0, 0])
-            p.append([0, 0, 0, 0, 0, 0, 0])
-            p.append([])
-            p.append([])
-            p.append([])
-            p.append([0, 0, 0, 0])
-            p.append([0, 0, 0, 0])
-            p.append([0, 0, 0, 0])
+            continue
         else:
-            p.append(toonId)
             origExp = toonExp[toonId]
             earnedExp = []
             for i in range(len(ToontownBattleGlobals.Tracks)):
                 earnedExp.append(getSkillGained(toonSkillPtsGained, toonId, i))
 
-            p.append(origExp)
-            p.append(earnedExp)
             origQuests = toonOrigQuests.get(toonId, [])
-            p.append(origQuests)
             items = toonItems.get(toonId, ([], []))
-            p.append(items[0])
-            p.append(items[1])
+
             origMerits = toonOrigMerits.get(toonId, [])
-            p.append(origMerits)
             merits = toonMerits.get(toonId, [0, 0, 0, 0])
-            p.append(merits)
+
             parts = toonParts.get(toonId, [0, 0, 0, 0])
-            p.append(parts)
+
+            experiences.append([toonId, origExp, earnedExp, origQuests, items[0], items[1], origMerits, merits, parts])
+
+    p.append(experiences)
 
     deathList = []
     toonIndices = {}

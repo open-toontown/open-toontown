@@ -461,124 +461,20 @@ class Movie(DirectObject.DirectObject):
             return (None, None)
         return None
 
-    def genRewardDicts(self, id0, origExp0, earnedExp0, origQuests0, items0, missedItems0, origMerits0, merits0, parts0, id1, origExp1, earnedExp1, origQuests1, items1, missedItems1, origMerits1, merits1, parts1, id2, origExp2, earnedExp2, origQuests2, items2, missedItems2, origMerits2, merits2, parts2, id3, origExp3, earnedExp3, origQuests3, items3, missedItems3, origMerits3, merits3, parts3, deathList, uberList, helpfulToonsList):
+    def genRewardDicts(self, entries, deathList, uberList, helpfulToonsList):
         self.deathList = deathList
         self.helpfulToonsList = helpfulToonsList
-        entries = ((id0,
-          origExp0,
-          earnedExp0,
-          origQuests0,
-          items0,
-          missedItems0,
-          origMerits0,
-          merits0,
-          parts0),
-         (id1,
-          origExp1,
-          earnedExp1,
-          origQuests1,
-          items1,
-          missedItems1,
-          origMerits1,
-          merits1,
-          parts1),
-         (id2,
-          origExp2,
-          earnedExp2,
-          origQuests2,
-          items2,
-          missedItems2,
-          origMerits2,
-          merits2,
-          parts2),
-         (id3,
-          origExp3,
-          earnedExp3,
-          origQuests3,
-          items3,
-          missedItems3,
-          origMerits3,
-          merits3,
-          parts3))
         self.toonRewardDicts = BattleExperience.genRewardDicts(entries)
-        self.toonRewardIds = [id0,
-         id1,
-         id2,
-         id3]
+
+        self.toonRewardIds = []
+        for entry in entries:
+            self.toonRewardIds.append(entry[0])
         self.uberList = uberList
 
-    def genAttackDicts(self, toons, suits, id0, tr0, le0, tg0, hp0, ac0, hpb0, kbb0, died0, revive0, id1, tr1, le1, tg1, hp1, ac1, hpb1, kbb1, died1, revive1, id2, tr2, le2, tg2, hp2, ac2, hpb2, kbb2, died2, revive2, id3, tr3, le3, tg3, hp3, ac3, hpb3, kbb3, died3, revive3, sid0, at0, stg0, dm0, sd0, sb0, st0, sid1, at1, stg1, dm1, sd1, sb1, st1, sid2, at2, stg2, dm2, sd2, sb2, st2, sid3, at3, stg3, dm3, sd3, sb3, st3):
+    def genAttackDicts(self, toons, suits, toonAttacks, suitAttacks):
         if self.track and self.track.isPlaying():
             self.notify.warning('genAttackDicts() - track is playing!')
-        toonAttacks = ((id0,
-          tr0,
-          le0,
-          tg0,
-          hp0,
-          ac0,
-          hpb0,
-          kbb0,
-          died0,
-          revive0),
-         (id1,
-          tr1,
-          le1,
-          tg1,
-          hp1,
-          ac1,
-          hpb1,
-          kbb1,
-          died1,
-          revive1),
-         (id2,
-          tr2,
-          le2,
-          tg2,
-          hp2,
-          ac2,
-          hpb2,
-          kbb2,
-          died2,
-          revive2),
-         (id3,
-          tr3,
-          le3,
-          tg3,
-          hp3,
-          ac3,
-          hpb3,
-          kbb3,
-          died3,
-          revive3))
         self.__genToonAttackDicts(toons, suits, toonAttacks)
-        suitAttacks = ((sid0,
-          at0,
-          stg0,
-          dm0,
-          sd0,
-          sb0,
-          st0),
-         (sid1,
-          at1,
-          stg1,
-          dm1,
-          sd1,
-          sb1,
-          st1),
-         (sid2,
-          at2,
-          stg2,
-          dm2,
-          sd2,
-          sb2,
-          st2),
-         (sid3,
-          at3,
-          stg3,
-          dm3,
-          sd3,
-          sb3,
-          st3))
         self.__genSuitAttackDicts(toons, suits, suitAttacks)
 
     def __genToonAttackDicts(self, toons, suits, toonAttacks):
@@ -709,8 +605,8 @@ class Movie(DirectObject.DirectObject):
                             if ta[TOON_TRACK_COL] == NPCSOS and track == DROP and hps[targetIndex] == 0:
                                 continue
                             sdict['kbbonus'] = kbbonuses[targetIndex]
-                            sdict['died'] = ta[SUIT_DIED_COL] & 1 << targetIndex
-                            sdict['revived'] = ta[SUIT_REVIVE_COL] & 1 << targetIndex
+                            sdict['died'] = targetIndex in ta[SUIT_DIED_COL]
+                            sdict['revived'] = targetIndex in ta[SUIT_REVIVE_COL]
                             if sdict['died'] != 0:
                                 pass
                             sdict['leftSuits'] = []
@@ -750,8 +646,8 @@ class Movie(DirectObject.DirectObject):
                         sdict['rightSuits'] = rightSuits
                         sdict['hp'] = hps[targetIndex]
                         sdict['kbbonus'] = kbbonuses[targetIndex]
-                        sdict['died'] = ta[SUIT_DIED_COL] & 1 << targetIndex
-                        sdict['revived'] = ta[SUIT_REVIVE_COL] & 1 << targetIndex
+                        sdict['died'] = targetIndex in ta[SUIT_DIED_COL]
+                        sdict['revived'] = targetIndex in ta[SUIT_REVIVE_COL]
                         if sdict['revived'] != 0:
                             pass
                         if sdict['died'] != 0:
@@ -835,7 +731,7 @@ class Movie(DirectObject.DirectObject):
                             tdict['toon'] = target
                             tdict['hp'] = hps[targetIndex]
                             self.notify.debug('DAMAGE: toon: %d hit for hp: %d' % (target.doId, hps[targetIndex]))
-                            toonDied = sa[TOON_DIED_COL] & 1 << targetIndex
+                            toonDied = targetIndex in sa[TOON_DIED_COL]
                             tdict['died'] = toonDied
                             targets.append(tdict)
 
@@ -854,7 +750,7 @@ class Movie(DirectObject.DirectObject):
                     tdict['toon'] = target
                     tdict['hp'] = hps[targetIndex]
                     self.notify.debug('DAMAGE: toon: %d hit for hp: %d' % (target.doId, hps[targetIndex]))
-                    toonDied = sa[TOON_DIED_COL] & 1 << targetIndex
+                    toonDied = targetIndex in sa[TOON_DIED_COL]
                     tdict['died'] = toonDied
                     toonIndex = self.battle.activeToons.index(target)
                     rightToons = []

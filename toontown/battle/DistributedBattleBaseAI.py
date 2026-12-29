@@ -315,9 +315,8 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
         for s in self.activeSuits:
             suitIds.append(s.doId)
 
-        p = [self.movieHasBeenMade]
-        p.append(self.activeToons)
-        p.append(suitIds)
+        toonAttacks = []
+        suitAttacks = []
         for t in self.activeToons:
             if t in self.toonAttacks:
                 ta = self.toonAttacks[t]
@@ -326,7 +325,9 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                 if id != -1:
                     index = self.activeToons.index(id)
                 track = ta[TOON_TRACK_COL]
-                if (track == NO_ATTACK or attackAffectsGroup(track, ta[TOON_LVL_COL])) and track != NPCSOS and track != PETSOS:
+                if track == NO_ATTACK:
+                    continue
+                if (attackAffectsGroup(track, ta[TOON_LVL_COL])) and track != NPCSOS and track != PETSOS:
                     target = -1
                     if track == HEAL:
                         if ta[TOON_LVL_COL] == 1:
@@ -342,40 +343,40 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                     target = suitIds.index(ta[TOON_TGT_COL])
                 else:
                     target = -1
-                p = p + [index,
+                attack = [index,
                  track,
                  ta[TOON_LVL_COL],
                  target]
-                p = p + ta[4:]
-            else:
-                index = self.activeToons.index(t)
-                attack = getToonAttack(index)
-                p = p + attack
+                attack += ta[4:]
+                toonAttacks.append(attack)
 
-        for i in range(4 - len(self.activeToons)):
-            p = p + getToonAttack(-1)
 
         for sa in self.suitAttacks:
             index = -1
             id = sa[SUIT_ID_COL]
-            if id != -1:
-                index = suitIds.index(id)
-            if sa[SUIT_ATK_COL] == -1:
-                targetIndex = -1
+            if id == NO_ID:
+                continue
+
+            index = suitIds.index(id)
+            if sa[SUIT_ATK_COL] == NO_ATTACK:
+                continue
+
+            targetIndex = sa[SUIT_TGT_COL]
+            if targetIndex == -1:
+                self.notify.debug('suit attack: %d must be group' % sa[SUIT_ATK_COL])
             else:
-                targetIndex = sa[SUIT_TGT_COL]
-                if targetIndex == -1:
-                    self.notify.debug('suit attack: %d must be group' % sa[SUIT_ATK_COL])
-                else:
-                    toonId = self.activeToons[targetIndex]
-            p = p + [index, sa[SUIT_ATK_COL], targetIndex]
+                toonId = self.activeToons[targetIndex]
+
+            suitAttack = [index, sa[SUIT_ATK_COL], targetIndex]
             sa[SUIT_TAUNT_COL] = 0
             if sa[SUIT_ATK_COL] != -1:
                 suit = self.findSuit(id)
                 sa[SUIT_TAUNT_COL] = getAttackTauntIndexFromIndex(suit, sa[SUIT_ATK_COL])
-            p = p + sa[3:]
+            suitAttack += sa[3:]
 
-        return p
+            suitAttacks.append(suitAttack)
+
+        return [self.movieHasBeenMade, self.activeToons, suitIds, toonAttacks, suitAttacks]
 
     def d_setChosenToonAttacks(self):
         self.notify.debug('network:setChosenToonAttacks()')
@@ -1437,8 +1438,7 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                                     else:
                                         trapDict[targetId] = [attack]
                                     needUpdate = 1
-                                died = attack[SUIT_DIED_COL] & 1 << targetIndex
-                                if died != 0:
+                                if targetIndex in attack[SUIT_DIED_COL]:
                                     if deadSuits.count(suit) == 0:
                                         deadSuits.append(suit)
 
@@ -1477,8 +1477,7 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                                                 if otherSuit.doId in trapDict:
                                                     del trapDict[otherSuit.doId]
 
-                                died = attack[SUIT_DIED_COL] & 1 << targetIndex
-                                if died != 0:
+                                if targetIndex in attack[SUIT_DIED_COL]:
                                     if deadSuits.count(target) == 0:
                                         deadSuits.append(target)
 
@@ -1578,7 +1577,7 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                         toon = self.getToon(activeToon)
                         if toon != None:
                             targetIndex = self.activeToons.index(activeToon)
-                            toonDied = self.suitAttacks[i][TOON_DIED_COL] & 1 << targetIndex
+                            toonDied = targetIndex in self.suitAttacks[i][TOON_DIED_COL]
                             if targetIndex >= len(hps):
                                 self.notify.warning('DAMAGE GRP: toon %s is no longer in battle!' % activeToon)
                             else:
@@ -1599,7 +1598,7 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                         continue
                     toonId = self.activeToons[targetIndex]
                     toon = self.getToon(toonId)
-                    toonDied = self.suitAttacks[i][TOON_DIED_COL] & 1 << targetIndex
+                    toonDied = targetIndex in self.suitAttacks[i][TOON_DIED_COL]
                     if targetIndex >= len(hps):
                         self.notify.warning('DAMAGE SGL: toon %s is no longer in battle!' % toonId)
                     else:
